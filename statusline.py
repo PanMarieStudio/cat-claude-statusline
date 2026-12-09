@@ -52,6 +52,32 @@ def meter(usage, label, width=12, ctx_mode=False):
     return f"{cat} {color}{label}:{usage:.0f}% {bar}{RESET}"
 
 
+def context_usage(ctx):
+    """Context usage as a percentage of the model's FULL context window.
+
+    Claude Code v2.1.336+ reports `used_percentage` relative to the
+    auto-compact window (e.g. 400K on a 1M model), not the full window.
+    This meter always measures against `context_window_size` instead, so
+    100% means the model's whole context window (1M tokens on a 1M model).
+    """
+    size = ctx.get("context_window_size")
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or size <= 0:
+        return None
+
+    # Tokens currently in the context window = input + cache writes + cache reads
+    # of the most recent API response. `current_usage` is null before the first
+    # response and right after /compact: the window is empty at that point.
+    current = ctx.get("current_usage")
+    if not isinstance(current, dict):
+        return 0.0
+    tokens = 0
+    for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"):
+        value = current.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            tokens += value
+    return tokens * 100.0 / size
+
+
 def countdown(resets_at):
     """Calculate time remaining until rate limit reset."""
     if not isinstance(resets_at, (int, float)):
@@ -81,7 +107,7 @@ def main():
         return val if isinstance(val, dict) else {}
 
     ctx = safe_dict(data.get("context_window"))
-    used = ctx.get("used_percentage")
+    used = context_usage(ctx)
 
     rl = safe_dict(data.get("rate_limits"))
     five_h = safe_dict(rl.get("five_hour"))

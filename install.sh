@@ -98,7 +98,7 @@ if [ "$SCRIPT_INSTALLED" = true ]; then
     ok "Installed statusline.py"
 
     # --- Step 4: Smoke test ---
-    if echo '{"context_window":{"used_percentage":10}}' | python3 "$TARGET_FILE" > /dev/null 2>&1; then
+    if echo '{"context_window":{"context_window_size":1000000,"current_usage":{"input_tokens":100000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}' | python3 "$TARGET_FILE" 2>/dev/null | grep -q "CTX:10%"; then
         ok "Smoke test passed"
     else
         warn "Smoke test failed. The script may not work correctly."
